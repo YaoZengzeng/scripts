@@ -1,13 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-cp sslocal ssserver ssmanager ssservice ssurl /usr/local/bin/
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-cp ss.service /etc/systemd/system/
+SUDO=()
+if [[ $EUID -ne 0 ]]; then
+    SUDO=(sudo)
+fi
 
-systemctl daemon-reload
+# Enable TCP BBR and tune socket buffers for high-BDP cross-border links
+"${SUDO[@]}" modprobe tcp_bbr
+echo "tcp_bbr" | "${SUDO[@]}" tee /etc/modules-load.d/bbr.conf >/dev/null
+"${SUDO[@]}" tee /etc/sysctl.d/99-bbr-proxy.conf >/dev/null <<'EOF'
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+net.core.rmem_max = 33554432
+net.core.wmem_max = 33554432
+net.ipv4.tcp_rmem = 4096 87380 33554432
+net.ipv4.tcp_wmem = 4096 65536 33554432
+net.ipv4.tcp_slow_start_after_idle = 0
+net.ipv4.tcp_mtu_probing = 1
+EOF
+"${SUDO[@]}" sysctl -p /etc/sysctl.d/99-bbr-proxy.conf
 
-systemctl enable ss.service
+"${SUDO[@]}" chmod +x "${SCRIPT_DIR}/ssserver.sh"
+"${SUDO[@]}" install -m 0755 \
+    "${SCRIPT_DIR}/sslocal" \
+    "${SCRIPT_DIR}/ssserver" \
+    "${SCRIPT_DIR}/ssmanager" \
+    "${SCRIPT_DIR}/ssservice" \
+    "${SCRIPT_DIR}/ssurl" \
+    /usr/local/bin/
 
-systemctl start ss.service
+"${SUDO[@]}" cp "${SCRIPT_DIR}/ss.service" /etc/systemd/system/ss.service
 
-systemctl status ss.service
+"${SUDO[@]}" systemctl daemon-reload
+"${SUDO[@]}" systemctl enable ss.service
+"${SUDO[@]}" systemctl restart ss.service
+"${SUDO[@]}" systemctl status --no-pager ss.service
