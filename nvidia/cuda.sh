@@ -49,6 +49,11 @@ NVIDIA_DRIVER_VERSION=${NVIDIA_DRIVER_VERSION:-570}
 CUDA_VERSION=${CUDA_VERSION:-"12-8"}
 SKIP_REBOOT_CHECK=${SKIP_REBOOT_CHECK:-"false"}
 
+# Run fully unattended: no debconf/needrestart/conffile prompts.
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
@@ -74,10 +79,10 @@ install_driver() {
   log_info "=== Installing NVIDIA Driver (branch: ${NVIDIA_DRIVER_VERSION}) ==="
   apt_update_once
 
-  apt-get install -y -qq software-properties-common ubuntu-drivers-common
+  apt-get install "${APT_OPTS[@]}" -qq software-properties-common ubuntu-drivers-common
 
   log_info "Installing nvidia-driver-${NVIDIA_DRIVER_VERSION}..."
-  apt-get install -y "nvidia-driver-${NVIDIA_DRIVER_VERSION}"
+  apt-get install "${APT_OPTS[@]}" "nvidia-driver-${NVIDIA_DRIVER_VERSION}"
 
   # Load the driver module if possible (may fail if nouveau is still active)
   modprobe nvidia 2>/dev/null || true
@@ -106,7 +111,7 @@ install_cuda() {
 
   if [[ ! -f "${keyring}" ]]; then
     log_info "Adding NVIDIA CUDA repository..."
-    wget -qO- "${repo_url}/3bf863cc.pub" | gpg --dearmor -o "${keyring}"
+    wget -qO- "${repo_url}/3bf863cc.pub" | gpg --batch --yes --dearmor -o "${keyring}"
     echo "deb [signed-by=${keyring}] ${repo_url}/ /" \
       > /etc/apt/sources.list.d/cuda-ubuntu2204.list
     apt-get update -qq
@@ -114,7 +119,7 @@ install_cuda() {
   fi
 
   log_info "Installing cuda-toolkit-${CUDA_VERSION}..."
-  apt-get install -y "cuda-toolkit-${CUDA_VERSION}"
+  apt-get install "${APT_OPTS[@]}" "cuda-toolkit-${CUDA_VERSION}"
 
   # Set up environment for current session
   local cuda_home="/usr/local/cuda"
@@ -146,7 +151,7 @@ install_nvidia_docker() {
   if ! command -v docker &>/dev/null; then
     log_info "Docker not found — installing docker.io..."
     apt_update_once
-    apt-get install -y -qq docker.io
+    apt-get install "${APT_OPTS[@]}" -qq docker.io
     systemctl enable --now docker
     log_success "Docker installed."
   fi
@@ -156,7 +161,7 @@ install_nvidia_docker() {
   if [[ ! -f "${keyring}" ]]; then
     log_info "Adding NVIDIA Container Toolkit repository..."
     curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \
-      | gpg --dearmor -o "${keyring}"
+      | gpg --batch --yes --dearmor -o "${keyring}"
     curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
       | sed "s#deb https://#deb [signed-by=${keyring}] https://#g" \
       > /etc/apt/sources.list.d/nvidia-container-toolkit.list
@@ -165,7 +170,7 @@ install_nvidia_docker() {
   fi
 
   log_info "Installing nvidia-container-toolkit..."
-  apt-get install -y -qq nvidia-container-toolkit
+  apt-get install "${APT_OPTS[@]}" -qq nvidia-container-toolkit
 
   # Configure Docker runtime
   log_info "Configuring Docker to use NVIDIA runtime..."
@@ -183,7 +188,7 @@ install_gpustat() {
   apt_update_once
 
   log_info "Installing gpustat..."
-  apt-get install -y -qq gpustat
+  apt-get install "${APT_OPTS[@]}" -qq gpustat
 
   if command -v gpustat &>/dev/null; then
     log_success "gpustat installed."
