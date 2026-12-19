@@ -1,13 +1,16 @@
-"""Fetch, render and serve a single PR walkthrough using the standard library."""
+"""Fetch, render and serve a single PR walkthrough."""
 
 import argparse
+import base64
 import json
 import os
 import re
 import secrets
 import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote, urljoin
 
 
 def api(path):
@@ -19,7 +22,7 @@ def group(path):
         return "E2E"
     if path.endswith("_test.go") or "/tests/" in path:
         return "UT"
-    if path.startswith("docs/") or path.endswith((".md", ".mdx")):
+    if path.startswith("docs/") or is_markdown(path):
         return "文档"
     if path.startswith(("client-go/", "charts/kthena/crds/")) or "zz_generated" in path:
         return "生成文件"
@@ -34,6 +37,32 @@ def group(path):
     return "其他"
 
 
+def is_markdown(path):
+    return path.lower().endswith((".md", ".mdx", ".markdown"))
+
+
+def render_markdown(source, url):
+    from markdown_it import MarkdownIt
+
+    md = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+    tokens = md.parse(source)
+    for block in tokens:
+        for token in block.children or []:
+            if token.type == "image":
+                # Never load remote resources just by opening a walkthrough.
+                token.type = "text"
+                token.content = f"[图片：{token.content}]"
+            elif token.type == "link_open":
+                href = urljoin(url, token.attrGet("href"))
+                if not href.lower().startswith(("https://", "http://")):
+                    token.attrs.clear()
+                    continue
+                token.attrSet("href", href)
+                token.attrSet("target", "_blank")
+                token.attrSet("rel", "noopener noreferrer")
+    return md.renderer.render(tokens, md.options, {})
+
+
 def fetch(args):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) or args.number < 1:
         raise SystemExit("Expected OWNER/REPO and a positive PR number")
@@ -44,7 +73,15 @@ def fetch(args):
     keys = ("filename", "previous_filename", "status", "additions", "deletions", "patch")
     for page in range(1, (pr["changed_files"] + 99) // 100 + 1):
         for item in api(f"{path}/files?per_page=100&page={page}"):
-            files.append(dict(group=group(item["filename"]), **{k: item[k] for k in keys if k in item}))
+            name = item["filename"]
+            file = dict(group=group(name), **{k: item[k] for k in keys if k in item})
+            if is_markdown(name) and item["status"] != "removed":
+                try:
+                    blob = api(f"repos/{args.repo}/git/blobs/{item['sha']}")
+                    file["markdown"] = base64.b64decode(blob["content"]).decode("utf-8")
+                except (subprocess.CalledProcessError, UnicodeDecodeError) as exc:
+                    print(f"{name}: Markdown unavailable, showing diff only: {exc}", file=sys.stderr)
+            files.append(file)
     current = api(path)
     if (len(files) != pr["changed_files"] or len({f["filename"] for f in files}) != len(files)
             or any(pr[k]["sha"] != current[k]["sha"] for k in ("head", "base"))):
@@ -67,6 +104,10 @@ def build(args):
                                                for i in step["files"])):
             raise SystemExit(f"Invalid step {n + 1}: check fields and file numbers")
     data["story"] = story
+    for file in data["files"]:
+        if "markdown" in file:
+            url = f"https://github.com/{data['repo']}/blob/{data['head']}/{quote(file['filename'])}"
+            file["preview"] = render_markdown(file.pop("markdown"), url)
     template = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     args.output.write_text(template.replace("/*SNAPSHOT*/", payload), encoding="utf-8")

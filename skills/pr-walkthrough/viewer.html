@@ -30,6 +30,17 @@ article b{display:block;font:600 13px monospace;margin-bottom:8px}
 #list button{font:13px/1.5 monospace;margin-bottom:5px}
 #list small{display:block}
 #path{overflow-wrap:anywhere;font:14px/1.5 monospace}
+#modes{margin-top:12px}
+#preview{max-height:70vh;overflow:auto;overflow-wrap:anywhere;padding:0 14px;margin:12px 0;background:#0a1426;border-radius:8px}
+#preview h1,#preview h2{border-bottom:1px solid #30415a;padding-bottom:6px;margin:20px 0 12px}
+#preview h1{font-size:25px}
+#preview code{background:#1d3049;padding:2px 5px;border-radius:4px}
+#preview pre{padding:12px;max-height:none}
+#preview pre code{background:none;padding:0}
+#preview table{display:block;overflow:auto;border-collapse:collapse}
+#preview th,#preview td{border:1px solid #30415a;padding:6px 10px;text-align:left}
+#preview th,#preview tr:nth-child(even){background:#142137}
+#preview blockquote{border-left:3px solid #65dbc9;color:#b7c9df;margin:12px 0;padding-left:14px}
 pre{overflow:auto;max-height:65vh;font:13px/1.65 ui-monospace,monospace;background:#091120;border-radius:8px}
 pre span{display:block;width:max-content;min-width:100%;padding:0 12px;min-height:1.65em}
 .add{background:#10352f;color:#a2f4ca}.del{background:#3f2130;color:#ffb3bb}.hunk{background:#183456;color:#abd1ff}
@@ -52,6 +63,8 @@ pre span{display:block;width:max-content;min-width:100%;padding:0 12px;min-heigh
     <h2 id="heading"></h2><p id="detail"></p>
     <div id="files" class="bar"></div>
     <a id="path"></a><div><small id="meta"></small></div>
+    <div id="modes" hidden><button id="read">文档预览</button> <button id="diff">查看 Diff</button></div>
+    <div id="preview" hidden></div>
     <pre id="patch"></pre>
     <small>GitHub API 的片段可能不完整。点击文件路径查看源码，点击顶部 PR 查看完整变更。</small>
   </section>
@@ -99,6 +112,14 @@ function catalog() {
     append(row, "small", `${f.group} · +${f.additions} −${f.deletions}`);
   });
 }
+function mode(read) {
+  $("preview").hidden = !read;
+  $("patch").hidden = read;
+  $("read").classList.toggle("active", read);
+  $("diff").classList.toggle("active", !read);
+}
+$("read").onclick = () => mode(true);
+$("diff").onclick = () => mode(false);
 function show(index, id) {
   current = index;
   const step = steps[index];
@@ -124,6 +145,10 @@ function show(index, id) {
   for (const line of (f.patch || "无可用文本 Diff，请查看 GitHub PR。").split("\n")) {
     append($("patch"), "span", line).className = ({"+":"add","-":"del","@":"hunk"})[line[0]] ?? "";
   }
+  $("modes").hidden = !f.preview;
+  $("preview").innerHTML = f.preview || "";
+  mode(!!f.preview);
+  $("preview").scrollTo(0,0);
   $("patch").scrollTo(0,0);
   catalog();
 }

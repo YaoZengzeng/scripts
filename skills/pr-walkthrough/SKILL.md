@@ -5,7 +5,7 @@ description: Visualize a GitHub pull request as an interactive Chinese code walk
 
 # PR Walkthrough
 
-PR-only adaptation of the [repo-walkthrough approach](https://github.com/GoogleCloudPlatform/devrel-demos/tree/main/agents/repo-walkthrough). This independent renderer uses Python 3.10+ and authenticated `gh`. No video, TTS, CDN, or third-party analysis service.
+PR-only adaptation of the [repo-walkthrough approach](https://github.com/GoogleCloudPlatform/devrel-demos/tree/main/agents/repo-walkthrough). This independent renderer uses Python 3.10+, authenticated `gh` and `markdown-it-py` for Markdown previews (`python3 -m pip install 'markdown-it-py>=3,<5'` if missing). No video, TTS, CDN, or third-party analysis service.
 
 1. Resolve the user's PR URL or number. In the target checkout, get the repository with `gh repo view --json nameWithOwner -q .nameWithOwner`. Use the directory containing this SKILL.md as `SKILL`. Create a fresh private directory per run:
 
@@ -31,7 +31,7 @@ PR-only adaptation of the [repo-walkthrough approach](https://github.com/GoogleC
 
    Focus on the actual behavior change, not a directory tour. For Kthena/Go, trace the relevant path only: Helm → config → startup; CRD → informer → queue → reconcile → status; or HTTP → routing → scheduler/plugins → datastore → proxy. Distinguish callbacks from synchronous calls, per-replica vs shared state, PD vs aggregated paths, retries and failure cases when applicable. Identify generated clients/CRDs separately. Relate UT and E2E to the behavior they assert, not as runtime calls. For docs-only PRs show the operator workflow. Cite function names in details; distinguish intended effects from verified results.
 
-4. Build and inspect the standalone page. Verify step navigation, file selection and representative diffs. Report any incomplete source coverage.
+4. Build and inspect the standalone page. Verify step navigation, file selection and representative diffs. For `.md`, `.markdown` and `.mdx`, check the default full-document preview and the Diff toggle. Fetch uses the PR file blob, not patch fragments; re-fetch old snapshots to enable previews. Deleted or unavailable documents show only the diff. Raw HTML and JSX are not executed, images use text placeholders, and relative links open on GitHub at the snapshot revision. Report any incomplete source coverage.
 
    ```bash
    python3 "$SKILL/walk.py" build "$OUT/pr.json" "$OUT/story.json" "$OUT/index.html"
