@@ -103,6 +103,16 @@ def build(args):
                 or not step.get("files") or any(type(i) is not int or not 1 <= i <= len(data["files"])
                                                for i in step["files"])):
             raise SystemExit(f"Invalid step {n + 1}: check fields and file numbers")
+    summaries = story.get("fileSummaries")
+    if summaries is not None:
+        if not isinstance(summaries, dict):
+            raise SystemExit("Expected fileSummaries keyed by snapshot filename")
+        for file in data["files"]:
+            summary = summaries.get(file["filename"])
+            if not isinstance(summary, str) or not summary.strip():
+                raise SystemExit(f"Missing file summary: {file['filename']}")
+    else:
+        print("Legacy story without fileSummaries: file summaries hidden", file=sys.stderr)
     data["story"] = story
     for file in data["files"]:
         if "markdown" in file:

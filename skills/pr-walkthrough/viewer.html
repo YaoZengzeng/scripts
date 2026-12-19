@@ -30,6 +30,8 @@ article b{display:block;font:600 13px monospace;margin-bottom:8px}
 #list button{font:13px/1.5 monospace;margin-bottom:5px}
 #list small{display:block}
 #path{overflow-wrap:anywhere;font:14px/1.5 monospace}
+#summary{margin:12px 0;padding:10px 14px;border-left:3px solid #65dbc9;background:#14273a;overflow-wrap:anywhere}
+#summary strong{display:block;color:#65dbc9;font-size:13px;margin-bottom:4px}
 #modes{margin-top:12px}
 #preview{max-height:70vh;overflow:auto;overflow-wrap:anywhere;padding:0 14px;margin:12px 0;background:#0a1426;border-radius:8px}
 #preview h1,#preview h2{border-bottom:1px solid #30415a;padding-bottom:6px;margin:20px 0 12px}
@@ -63,6 +65,7 @@ pre span{display:block;width:max-content;min-width:100%;padding:0 12px;min-heigh
     <h2 id="heading"></h2><p id="detail"></p>
     <div id="files" class="bar"></div>
     <a id="path"></a><div><small id="meta"></small></div>
+    <div id="summary" aria-live="polite" hidden><strong>文件改动概述</strong><span id="summaryText"></span></div>
     <div id="modes" hidden><button id="read">文档预览</button> <button id="diff">查看 Diff</button></div>
     <div id="preview" hidden></div>
     <pre id="patch"></pre>
@@ -107,6 +110,7 @@ function catalog() {
     const row = append($("list"), "button", f.filename, () => {
       const index = steps.findIndex(s => s.files.includes(i+1));
       show(steps[current]?.files.includes(i+1) ? current : index, i+1);
+      $("path").scrollIntoView({block:"nearest"});
     });
     row.classList.toggle("active", selected === i+1);
     append(row, "small", `${f.group} · +${f.additions} −${f.deletions}`);
@@ -141,6 +145,8 @@ function show(index, id) {
   const sha = f.status === "removed" ? base : head;
   link("path", f.filename + " ↗", `https://github.com/${repo}/blob/${sha}/${f.filename.split("/").map(encodeURIComponent).join("/")}`);
   $("meta").textContent = `${f.group} · ${f.status} · +${f.additions} −${f.deletions}` + (f.previous_filename ? " · 原路径 " + f.previous_filename : "");
+  $("summaryText").textContent = story.fileSummaries?.[f.filename] ?? "";
+  $("summary").hidden = !$("summaryText").textContent;
   $("patch").replaceChildren();
   for (const line of (f.patch || "无可用文本 Diff，请查看 GitHub PR。").split("\n")) {
     append($("patch"), "span", line).className = ({"+":"add","-":"del","@":"hunk"})[line[0]] ?? "";
