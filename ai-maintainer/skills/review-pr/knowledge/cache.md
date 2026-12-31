@@ -1,0 +1,9 @@
+# Cache-aware routing: compare producer and consumer
+
+Trace `python/kthena/runtime/` → `pkg/kthena-router/scheduler/plugins/` → scored candidates. Distinguish `prefix_cache.go` (estimated prefix affinity) from `kvcache_aware.go` (reported block ownership). A score is not proof of an engine hit.
+
+- [Memory index](https://github.com/volcano-sh/kthena/pull/1725) and [subscriber](https://github.com/volcano-sh/kthena/pull/1867): `memory_kv_manager.py` captures snapshot and subscribes to deltas. `kvcache_subscription.go` associates an owner with a stream. Exercise one removal between snapshot and first delta, then replace the Pod and reconnect. Check that old `RemoveOwner` finishes before new ownership is applied. Do not assume Redis shares this lifecycle.
+- [GC review](https://github.com/volcano-sh/kthena/pull/2625#discussion_r5105329001): a rejoining owner can add **old** blocks to existing hashes during a sweep. In `kvcache_memory_index.go`, test lookup after the batch boundary, not just agreement of totals and reverse maps. Check current locking and liveness before reporting.
+- [Multimodal](https://github.com/volcano-sh/kthena/pull/2045): trace media identity, position and parent block through Go and Python. Compare same text/different media and shared media/different suffix. [Prefix E2E](https://github.com/volcano-sh/kthena/pull/2169) does not by itself prove engine ownership. Check text-only compatibility separately.
+- [Dedicated tokenizer](https://github.com/volcano-sh/kthena/pull/1758): distinguish service disabled, unavailable with fallback, and fallback disabled. Check whether render work repeats across scoring phases before alleging overhead.
+- [TensorRT-LLM](https://github.com/volcano-sh/kthena/pull/2538): in `tensorrtllm_kv_events.py` place one malformed record between two valid events. Verify later events are delivered, not merely that the poller survives.

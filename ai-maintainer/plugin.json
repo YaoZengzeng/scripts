@@ -1,0 +1,7 @@
+{
+  "name": "ai-maintainer",
+  "version": "0.1.0",
+  "description": "Evidence-based Kthena PR review and knowledge maintenance.",
+  "skills": "skills/",
+  "agents": "agents/"
+}
