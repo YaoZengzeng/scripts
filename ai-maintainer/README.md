@@ -49,6 +49,17 @@ python3 skills/review-pr/review.py drift /path/to/kthena origin/main
 2. 需要更新时，在可写的 scripts 源码工作区启动会话，运行 `/ai-maintainer:refresh-knowledge /path/to/kthena --update /path/to/scripts/ai-maintainer`。核对变动后再更新卡片、路径匹配和基线，不直接改插件安装副本。
 3. 审阅差异、回放案例，发布时同步提高 `plugin.json` 版本。推送源码后在使用端执行 `copilot plugin update ai-maintainer` 并新开会话。更新安装副本不等于自动重写知识库。
 
+## 历史评审分析
+
+[2026-12-31 历史评审分析](evaluation/review-history.md) 包含统计口径、原始讨论、合入实现和反例。日常 Review 只按路径选择知识卡片，不加载报告、原始讨论全集或评测答案。
+
+```bash
+OUT=$(mktemp -d)
+python3 evaluation/history.py "$OUT" --collect --clone /path/to/kthena --remote
+```
+
+使用 GitHub.com 的 `gh` 身份读取公开的 Kthena 评审。`--collect` 分页收集并跳过已有 PR 文件，适合中断续跑；重做完整快照必须换空目录。`--clone` 对比本地完整克隆的 `origin/main`（可用 `--ref` 指定提交）。`--remote` 还会查询本地不可直接比较的 GitHub 文件对象。省略 `--collect` 和 `--remote` 可离线重算。评审正文、原始评论及部分回复只保留在临时目录，不提交。GitHub 搜索超过 1000 个结果或某 PR 同一作者超过 100 次评审时会停止，避免静默截断。
+
 ## 历史回放
 
 在本目录运行，使用包含上游合并历史的完整克隆：
@@ -59,7 +70,7 @@ OUT=$(mktemp -d)
 python3 evaluation/replay.py generate /path/to/kthena "$OUT"
 ```
 
-五个真实修复各生成正向修复和反向回退两份 diff，覆盖扩缩容、事件处理、控制器和 Helm。每次只向评审者提供 `inputs/` 中的一份 diff，不展示答案、不访问线上讨论、不发布评论。混排不是严格盲测：知识卡片包含部分相关历史，正式比较应另留未收录样本。
+11 个真实修复各生成正向修复和反向回退两份 diff，覆盖扩缩容、事件处理、控制器、Helm、队列和重试。每次只向评审者提供 `inputs/` 中的一份 diff，不展示答案、不访问线上讨论、不发布评论。混排不是严格盲测：知识卡片包含部分相关历史，正式比较应另留未收录样本。
 
 完成后由人工对照 `answers.json` 的目标行为填写 `judgments.json`，格式为每个样本文件名对应一个布尔值，例如 `{"00.diff":true,"01.diff":false}`（实际需覆盖全部样本）。`true` 表示评审者声称变更引入了该目标问题，不是表示回答正确。
 

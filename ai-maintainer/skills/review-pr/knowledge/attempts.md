@@ -1,0 +1,9 @@
+# Router: one logical request can have several attempts
+
+Draw two rows, one per attempt, with candidate index, prefill/decode Pods, upstream status, token accounting, sticky binding and log fields. Check the documented scope for each field: selected, served and last attempted are different. Inspect the actual connector, not just its engine name.
+
+- [Retry](https://github.com/volcano-sh/kthena/pull/2444#discussion_r4941608393): A returns 503, B never returns headers. Does B inherit A's status? Conversely, if B succeeds, which index reaches [the sticky binding](https://github.com/volcano-sh/kthena/pull/2318#discussion_r4853936751) and post-hooks? Check aggregate and PD loops separately.
+- [Deadline](https://github.com/volcano-sh/kthena/pull/1711#discussion_r3879493769): prompt headers followed by a stalled body. NIXL prefill needs the body for transfer metadata, whereas streaming decode may legitimately outlast a header deadline. Trace cancellation through the last required read.
+- [Paired admission](https://github.com/volcano-sh/kthena/pull/1759#discussion_r4003803396): with one connection per host, concurrent A and B can each hold half of a rendezvous. First check whether validation rules out that configuration. A fix can live in the webhook, not the connector.
+- [Provider boundary](https://github.com/volcano-sh/kthena/pull/1369#discussion_r3644005072): follow request building **and** response usage parsing through the adapter. If adding a provider requires two registries, identify an actual divergence before requesting a redesign.
+- [Error attribution](https://github.com/volcano-sh/kthena/pull/1642#discussion_r3803802563): the same unknown model with queuing on/off can return identical HTTP responses but different finish reasons. Compare logs, counters and client-visible results.

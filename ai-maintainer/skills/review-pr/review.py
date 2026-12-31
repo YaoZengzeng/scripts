@@ -25,6 +25,14 @@ AREAS = {
         "test/e2e/controller",
     ),
     "scaling": ("pkg/autoscaler/", "test/e2e/autoscaler/"),
+    "verification": ("test/", "benchmark/", ".github/workflows/"),
+    "documentation": ("docs/", "README"),
+    "attempts": (
+        "pkg/kthena-router/connectors/",
+        "pkg/kthena-router/accesslog/",
+        "pkg/kthena-router/providers/",
+        "pkg/kthena-router/router/",
+    ),
     "contracts": (
         "pkg/apis/",
         "charts/",
@@ -46,6 +54,8 @@ def areas(path):
         matches.add("scaling")
     if "schedulerprofile" in path or "modelserver" in path:
         matches.add("router")
+    if path.endswith("_test.go") or Path(path).name.startswith("test_"):
+        matches.add("verification")
     return matches
 
 

@@ -8,11 +8,68 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/review-pr"))
 sys.path.insert(0, str(ROOT / "evaluation"))
 
+import history
 import review
 from replay import score
 
 
 class ReviewTests(unittest.TestCase):
+    def test_targeted_evidence(self):
+        self.assertEqual(
+            review.areas("docs/kthena/docs/user-guide/session-boost.md"),
+            {"documentation"},
+        )
+        self.assertEqual(
+            review.areas("pkg/kthena-router/connectors/nixl_test.go"),
+            {"router", "attempts", "verification"},
+        )
+
+    @patch("history.graph")
+    @patch("history.gh")
+    def test_review_history_counts_threads_not_replies(self, gh, graph):
+        gh.return_value = {
+            "incomplete_results": False,
+            "total_count": 1,
+            "items": [{"number": 42}],
+        }
+        root = {
+            "author": {"login": history.REVIEWER},
+            "originalCommit": {"oid": "abc"},
+            "createdAt": "2026-01-01",
+        }
+        other = {"author": {"login": "someone-else"}}
+
+        def page(nodes, more):
+            return {
+                "nodes": [
+                    {
+                        "path": "test/e2e/x.go",
+                        "isOutdated": True,
+                        "isResolved": False,
+                        "comments": {"totalCount": len(nodes), "nodes": nodes},
+                    }
+                ],
+                "pageInfo": {"hasNextPage": more, "endCursor": "next"},
+            }
+
+        graph.side_effect = [
+            {
+                "p42": {
+                    "number": 42,
+                    "state": "OPEN",
+                    "reviews": {"nodes": [], "totalCount": 0},
+                    "reviewThreads": page([other, root], True),
+                }
+            },
+            {"pullRequest": {"reviewThreads": page([root, other], False)}},
+        ]
+        with patch("builtins.print"):
+            history.collect(self.out)
+        stats = history.summary(history.read(self.out))
+        self.assertEqual(
+            (stats["roots"], stats["with_replies"], stats["resolved"]), (1, 1, 0)
+        )
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

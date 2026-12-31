@@ -6,7 +6,7 @@ import random
 import subprocess
 from pathlib import Path
 
-# Each merge isolates one behavioral change. Restrict to production paths.
+# Restrict the diff to the production files needed to observe each behavior.
 CASES = [
     (
         "74798873",
@@ -33,6 +33,46 @@ CASES = [
         "pkg/model-serving-controller/controller/model_serving_controller.go",
         "Controller construction mutates the shared client-go scheme for event recording.",
     ),
+    (
+        "0be9634a",
+        (
+            "pkg/model-serving-controller/controller/model_serving_controller.go",
+            "pkg/model-serving-controller/utils/utils.go",
+        ),
+        "An ordinary scale operation is reported as a revision rollout.",
+    ),
+    (
+        "aa90ed1d",
+        "pkg/kthena-router/router/router.go",
+        "An unknown model is attributed to scheduling only when queuing is enabled.",
+    ),
+    (
+        "4e2fc660",
+        "pkg/kthena-router/datastore/store.go",
+        "A slow unrelated scrape delays admission after capacity is available.",
+    ),
+    (
+        "d5e96980",
+        (
+            "pkg/autoscaler/webhook/autoscalingpolicy_mutator.go",
+            "pkg/apis/workload/v1alpha1/autoscalingpolicy_types.go",
+        ),
+        "Defaults enable panic mode for policies that omitted behavior.",
+    ),
+    (
+        "bd72d3db",
+        "pkg/kthena-router/datastore/store.go",
+        "A stale remote in-flight count can survive an idle interval until another read.",
+    ),
+    (
+        "d0aac48d",
+        (
+            "pkg/kthena-router/accesslog/types.go",
+            "pkg/kthena-router/accesslog/middleware.go",
+            "pkg/kthena-router/router/router.go",
+        ),
+        "A retry with no response attributes the previous attempt's HTTP status to a different Pod.",
+    ),
 ]
 
 
@@ -55,7 +95,7 @@ def generate(clone, out, seed):
                     "-U15",
                     *revisions,
                     "--",
-                    path,
+                    *([path] if isinstance(path, str) else path),
                 ],
                 text=True,
             )
